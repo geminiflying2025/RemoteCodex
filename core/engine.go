@@ -270,8 +270,8 @@ type Engine struct {
 	filterExternalSessions bool
 
 	// Shell configuration for /shell, cron exec, hooks, webhook exec
-	shell       string // shell binary path (e.g. "sh", "/bin/zsh")
-	shellFlag   string // shell flag (e.g. "-c", "-Command", "/C")
+	shell        string // shell binary path (e.g. "sh", "/bin/zsh")
+	shellFlag    string // shell flag (e.g. "-c", "-Command", "/C")
 	shellProfile string // prepended to every command (e.g. "source ~/.zshrc;")
 
 	// Multi-workspace mode
@@ -994,7 +994,7 @@ func (e *Engine) SetAdminFrom(adminFrom string) {
 	shellDisabled := e.disabledCmds["shell"]
 	e.userRolesMu.Unlock()
 	if af == "" && !shellDisabled {
-		slog.Warn("admin_from is not set — privileged commands (/shell, /show, /dir, /restart, /upgrade) are blocked. "+
+		slog.Warn("admin_from is not set — privileged commands (/shell, /show, /dir, /dir_all, /restart, /upgrade) are blocked. "+
 			"Set admin_from in config to enable them, or use disabled_commands to hide them.",
 			"project", e.name)
 	}
@@ -1005,6 +1005,7 @@ var privilegedCommands = map[string]bool{
 	"shell":   true,
 	"show":    true,
 	"dir":     true,
+	"dir_all": true,
 	"restart": true,
 	"upgrade": true,
 	"web":     true,
@@ -5781,6 +5782,7 @@ var builtinCommands = []struct {
 	{[]string{"shell", "sh", "exec", "run"}, "shell"},
 	{[]string{"show"}, "show"},
 	{[]string{"dir", "cd", "chdir", "workdir"}, "dir"},
+	{[]string{"dir_all", "dirall", "dirs_all"}, "dir_all"},
 	{[]string{"tts"}, "tts"},
 	{[]string{"workspace", "ws"}, "workspace"},
 	{[]string{"whoami", "myid"}, "whoami"},
@@ -6021,6 +6023,8 @@ func (e *Engine) handleCommand(p Platform, msg *Message, raw string) bool {
 		e.cmdShow(p, msg, args)
 	case "dir":
 		e.cmdDir(p, msg, args)
+	case "dir_all":
+		e.cmdDirAll(p, msg, args)
 	case "tts":
 		e.cmdTTS(p, msg, args)
 	case "workspace":
@@ -7799,6 +7803,66 @@ func (e *Engine) cmdDir(p Platform, msg *Message, args []string) {
 		return
 	}
 	e.reply(p, msg.ReplyCtx, successMsg)
+}
+
+func (e *Engine) cmdDirAll(p Platform, msg *Message, args []string) {
+	agent, sessions, interactiveKey, err := e.commandContext(p, msg)
+	if err != nil {
+		e.reply(p, msg.ReplyCtx, e.i18n.Tf(MsgWsResolutionError, err))
+		return
+	}
+
+	lister, ok := agent.(WorkDirLister)
+	if !ok {
+		e.reply(p, msg.ReplyCtx, e.i18n.T(MsgDirAllNotSupported))
+		return
+	}
+
+	dirs, err := lister.ListWorkDirs()
+	if err != nil {
+		e.reply(p, msg.ReplyCtx, fmt.Sprintf("❌ %v", err))
+		return
+	}
+	if len(dirs) == 0 {
+		e.reply(p, msg.ReplyCtx, e.i18n.T(MsgDirAllEmpty))
+		return
+	}
+
+	arg := strings.TrimSpace(strings.Join(args, " "))
+	if arg != "" {
+		switch strings.ToLower(arg) {
+		case "help", "-h", "--help":
+			e.reply(p, msg.ReplyCtx, e.i18n.T(MsgDirAllHint))
+			return
+		}
+		idx, err := strconv.Atoi(arg)
+		if err != nil || idx <= 0 || idx > len(dirs) {
+			e.reply(p, msg.ReplyCtx, e.i18n.Tf(MsgDirInvalidIndex, idx))
+			return
+		}
+		errMsg, successMsg := e.dirApply(agent, sessions, interactiveKey, msg.SessionKey, []string{dirs[idx-1].Path})
+		if errMsg != "" {
+			e.reply(p, msg.ReplyCtx, errMsg)
+			return
+		}
+		e.reply(p, msg.ReplyCtx, successMsg)
+		return
+	}
+
+	var sb strings.Builder
+	sb.WriteString(e.i18n.T(MsgDirAllTitle))
+	for i, dir := range dirs {
+		displayPath := compactReplyFooterPath(dir.Path)
+		line := fmt.Sprintf("\n  %d. %s  (%d, %s)", i+1, displayPath, dir.SessionCount, dir.ModifiedAt.Format("2006-01-02 15:04"))
+		if sb.Len()+len(line)+len(e.i18n.T(MsgDirAllHint))+8 > maxPlatformMessageLen {
+			sb.WriteString("\n  ...")
+			break
+		}
+		sb.WriteString(line)
+	}
+	sb.WriteString("\n\n")
+	sb.WriteString(e.i18n.T(MsgDirAllHint))
+	e.reply(p, msg.ReplyCtx, sb.String())
 }
 
 // cmdSearch searches sessions by name or message content.

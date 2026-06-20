@@ -71,6 +71,84 @@ func listCodexSessions(workDir, codexHome string) ([]core.AgentSessionInfo, erro
 	return sessions, nil
 }
 
+// listCodexWorkDirs scans all Codex transcript files and groups their recorded
+// cwd values by latest activity.
+func listCodexWorkDirs(codexHome string) ([]core.WorkDirInfo, error) {
+	sessionsDir := filepath.Join(resolveCodexHomeDir(codexHome), "sessions")
+
+	workDirs := map[string]core.WorkDirInfo{}
+	_ = filepath.Walk(sessionsDir, func(path string, info os.FileInfo, err error) error {
+		if err != nil || info.IsDir() || !strings.HasSuffix(path, ".jsonl") {
+			return nil
+		}
+
+		cwd, modifiedAt, ok := parseCodexSessionWorkDir(path)
+		if !ok {
+			return nil
+		}
+		if absCwd, err := filepath.Abs(cwd); err == nil {
+			cwd = absCwd
+		}
+
+		current := workDirs[cwd]
+		current.Path = cwd
+		current.SessionCount++
+		if modifiedAt.After(current.ModifiedAt) {
+			current.ModifiedAt = modifiedAt
+		}
+		workDirs[cwd] = current
+		return nil
+	})
+
+	dirs := make([]core.WorkDirInfo, 0, len(workDirs))
+	for _, dir := range workDirs {
+		dirs = append(dirs, dir)
+	}
+	sort.Slice(dirs, func(i, j int) bool {
+		return dirs[i].ModifiedAt.After(dirs[j].ModifiedAt)
+	})
+	return dirs, nil
+}
+
+func parseCodexSessionWorkDir(path string) (string, time.Time, bool) {
+	f, err := os.Open(path)
+	if err != nil {
+		return "", time.Time{}, false
+	}
+	defer f.Close()
+
+	stat, err := f.Stat()
+	if err != nil {
+		return "", time.Time{}, false
+	}
+
+	scanner := bufio.NewScanner(f)
+	scanner.Buffer(make([]byte, 256*1024), 256*1024)
+	for scanner.Scan() {
+		line := scanner.Text()
+		if line == "" {
+			continue
+		}
+
+		var entry struct {
+			Type    string          `json:"type"`
+			Payload json.RawMessage `json:"payload"`
+		}
+		if err := json.Unmarshal([]byte(line), &entry); err != nil || entry.Type != "session_meta" {
+			continue
+		}
+
+		var meta struct {
+			Cwd string `json:"cwd"`
+		}
+		if json.Unmarshal(entry.Payload, &meta) == nil && strings.TrimSpace(meta.Cwd) != "" {
+			return strings.TrimSpace(meta.Cwd), stat.ModTime(), true
+		}
+	}
+
+	return "", time.Time{}, false
+}
+
 // parseCodexSessionFile reads a Codex JSONL transcript.
 // Returns nil if the session's cwd doesn't match filterCwd.
 func parseCodexSessionFile(path, filterCwd string) *core.AgentSessionInfo {

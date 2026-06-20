@@ -589,6 +589,20 @@ type WorkDirSwitcher interface {
 	GetWorkDir() string
 }
 
+// WorkDirInfo describes a work directory discovered from an agent's own
+// history store.
+type WorkDirInfo struct {
+	Path         string
+	SessionCount int
+	ModifiedAt   time.Time
+}
+
+// WorkDirLister is an optional interface for agents that can enumerate work
+// directories beyond the current cc-connect directory history.
+type WorkDirLister interface {
+	ListWorkDirs() ([]WorkDirInfo, error)
+}
+
 // AgentOptsProvider is an optional interface for agents that need to carry
 // their full configuration options when the engine clones a per-workspace
 // agent instance in multi-workspace mode. The engine merges the returned map

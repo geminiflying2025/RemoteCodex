@@ -378,31 +378,31 @@ const (
 	MsgCronIDLabel               MsgKey = "cron_id_label"
 	MsgCronFailedSuffix          MsgKey = "cron_failed_suffix"
 
-	MsgTimerNotAvailable  MsgKey = "timer_not_available"
-	MsgTimerUsage         MsgKey = "timer_usage"
-	MsgTimerAddUsage      MsgKey = "timer_add_usage"
-	MsgTimerAdded         MsgKey = "timer_added"
-	MsgTimerAddedExec     MsgKey = "timer_added_exec"
-	MsgTimerAddExecUsage  MsgKey = "timer_addexec_usage"
-	MsgTimerEmpty         MsgKey = "timer_empty"
-	MsgTimerListTitle     MsgKey = "timer_list_title"
-	MsgTimerListFooter    MsgKey = "timer_list_footer"
-	MsgTimerDelUsage      MsgKey = "timer_del_usage"
-	MsgTimerMuteUsage     MsgKey = "timer_mute_usage"
-	MsgTimerDeleted       MsgKey = "timer_deleted"
-	MsgTimerNotFound      MsgKey = "timer_not_found"
-	MsgTimerMuted         MsgKey = "timer_muted"
-	MsgTimerUnmuted       MsgKey = "timer_unmuted"
-	MsgTimerCardHint      MsgKey = "timer_card_hint"
-	MsgTimerBtnMute       MsgKey = "timer_btn_mute"
-	MsgTimerBtnUnmute     MsgKey = "timer_btn_unmute"
-	MsgTimerBtnDelete     MsgKey = "timer_btn_delete"
-	MsgTimerIDLabel       MsgKey = "timer_id_label"
-	MsgTimerScheduledLabel MsgKey = "timer_scheduled_label"
-	MsgTimerFailedSuffix  MsgKey = "timer_failed_suffix"
-	MsgCommandsTagAgent          MsgKey = "commands_tag_agent"
-	MsgCommandsTagShell          MsgKey = "commands_tag_shell"
-	MsgUpgradeTimeoutSuffix      MsgKey = "upgrade_timeout_suffix"
+	MsgTimerNotAvailable    MsgKey = "timer_not_available"
+	MsgTimerUsage           MsgKey = "timer_usage"
+	MsgTimerAddUsage        MsgKey = "timer_add_usage"
+	MsgTimerAdded           MsgKey = "timer_added"
+	MsgTimerAddedExec       MsgKey = "timer_added_exec"
+	MsgTimerAddExecUsage    MsgKey = "timer_addexec_usage"
+	MsgTimerEmpty           MsgKey = "timer_empty"
+	MsgTimerListTitle       MsgKey = "timer_list_title"
+	MsgTimerListFooter      MsgKey = "timer_list_footer"
+	MsgTimerDelUsage        MsgKey = "timer_del_usage"
+	MsgTimerMuteUsage       MsgKey = "timer_mute_usage"
+	MsgTimerDeleted         MsgKey = "timer_deleted"
+	MsgTimerNotFound        MsgKey = "timer_not_found"
+	MsgTimerMuted           MsgKey = "timer_muted"
+	MsgTimerUnmuted         MsgKey = "timer_unmuted"
+	MsgTimerCardHint        MsgKey = "timer_card_hint"
+	MsgTimerBtnMute         MsgKey = "timer_btn_mute"
+	MsgTimerBtnUnmute       MsgKey = "timer_btn_unmute"
+	MsgTimerBtnDelete       MsgKey = "timer_btn_delete"
+	MsgTimerIDLabel         MsgKey = "timer_id_label"
+	MsgTimerScheduledLabel  MsgKey = "timer_scheduled_label"
+	MsgTimerFailedSuffix    MsgKey = "timer_failed_suffix"
+	MsgCommandsTagAgent     MsgKey = "commands_tag_agent"
+	MsgCommandsTagShell     MsgKey = "commands_tag_shell"
+	MsgUpgradeTimeoutSuffix MsgKey = "upgrade_timeout_suffix"
 
 	MsgCronScheduleLabel MsgKey = "cron_schedule_label"
 	MsgCronNextRunLabel  MsgKey = "cron_next_run_label"
@@ -581,6 +581,7 @@ const (
 	MsgBuiltinCmdBind      MsgKey = "bind"
 	MsgBuiltinCmdShell     MsgKey = "shell"
 	MsgBuiltinCmdDir       MsgKey = "dir"
+	MsgBuiltinCmdDirAll    MsgKey = "dir_all"
 	MsgBuiltinCmdDiff      MsgKey = "diff"
 	MsgBuiltinCmdPs        MsgKey = "ps"
 
@@ -598,6 +599,10 @@ const (
 	MsgDirInvalidIndex     MsgKey = "dir_invalid_index"
 	MsgDirNoHistory        MsgKey = "dir_no_history"
 	MsgDirNoPrevious       MsgKey = "dir_no_previous"
+	MsgDirAllNotSupported  MsgKey = "dir_all_not_supported"
+	MsgDirAllEmpty         MsgKey = "dir_all_empty"
+	MsgDirAllTitle         MsgKey = "dir_all_title"
+	MsgDirAllHint          MsgKey = "dir_all_hint"
 	MsgDirCardTitle        MsgKey = "dir_card_title"
 	MsgDirCardPageHint     MsgKey = "dir_card_page_hint"
 	MsgDirCardEmptyHistory MsgKey = "dir_card_empty_history"
@@ -3770,6 +3775,13 @@ var messages = map[MsgKey]map[Language]string{
 		LangJapanese:           "エージェントの作業ディレクトリを表示/変更/リセット、引数: <パス>",
 		LangSpanish:            "Ver, cambiar o restablecer el directorio de trabajo del agente, arg: <ruta>",
 	},
+	MsgBuiltinCmdDirAll: {
+		LangEnglish:            "List all known agent work directories, arg: [number]",
+		LangChinese:            "列出所有已知 Agent 工作目录，参数: [序号]",
+		LangTraditionalChinese: "列出所有已知 Agent 工作目錄，參數: [序號]",
+		LangJapanese:           "既知のエージェント作業ディレクトリを一覧表示、引数: [番号]",
+		LangSpanish:            "Listar todos los directorios de trabajo conocidos del agente, arg: [número]",
+	},
 	MsgBuiltinCmdDiff: {
 		LangEnglish:            "Generate git diff as HTML file, arg: [target]",
 		LangChinese:            "生成 git diff 并以 HTML 文件发送，参数: [目标]",
@@ -3874,6 +3886,34 @@ var messages = map[MsgKey]map[Language]string{
 		LangTraditionalChinese: "❌ 沒有上一個目錄記錄。",
 		LangJapanese:           "❌ 前のディレクトリが履歴にありません。",
 		LangSpanish:            "❌ No hay directorio anterior en el historial.",
+	},
+	MsgDirAllNotSupported: {
+		LangEnglish:            "This agent does not support listing all known work directories.",
+		LangChinese:            "当前 Agent 不支持列出所有已知工作目录。",
+		LangTraditionalChinese: "當前 Agent 不支援列出所有已知工作目錄。",
+		LangJapanese:           "このエージェントは既知の作業ディレクトリ一覧をサポートしていません。",
+		LangSpanish:            "Este agente no soporta listar todos los directorios de trabajo conocidos.",
+	},
+	MsgDirAllEmpty: {
+		LangEnglish:            "No known work directories found.",
+		LangChinese:            "暂未找到已知工作目录。",
+		LangTraditionalChinese: "暫未找到已知工作目錄。",
+		LangJapanese:           "既知の作業ディレクトリはありません。",
+		LangSpanish:            "No se encontraron directorios de trabajo conocidos.",
+	},
+	MsgDirAllTitle: {
+		LangEnglish:            "📋 All known work directories:",
+		LangChinese:            "📋 所有已知工作目录:",
+		LangTraditionalChinese: "📋 所有已知工作目錄:",
+		LangJapanese:           "📋 既知の作業ディレクトリ:",
+		LangSpanish:            "📋 Todos los directorios de trabajo conocidos:",
+	},
+	MsgDirAllHint: {
+		LangEnglish:            "💡 Use `/dir_all <number>` to switch to one of these directories.",
+		LangChinese:            "💡 使用 `/dir_all <序号>` 切换到对应目录。",
+		LangTraditionalChinese: "💡 使用 `/dir_all <序號>` 切換到對應目錄。",
+		LangJapanese:           "💡 `/dir_all <番号>` で対応するディレクトリに切り替えます。",
+		LangSpanish:            "💡 Usa `/dir_all <número>` para cambiar a uno de estos directorios.",
 	},
 	MsgDirCardTitle: {
 		LangEnglish:            "Working directory",

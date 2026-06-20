@@ -597,6 +597,16 @@ func (a *stubWorkDirAgent) GetWorkDir() string {
 	return a.workDir
 }
 
+type stubWorkDirListAgent struct {
+	stubWorkDirAgent
+	workDirs []WorkDirInfo
+	listErr  error
+}
+
+func (a *stubWorkDirListAgent) ListWorkDirs() ([]WorkDirInfo, error) {
+	return a.workDirs, a.listErr
+}
+
 type namedStubWorkDirAgent struct {
 	stubWorkDirAgent
 	name string
@@ -1100,10 +1110,10 @@ func TestProcessInteractiveEvents_NonTerminalResultContinuesTurn(t *testing.T) {
 	session := e.sessions.GetOrCreateActive(sessionKey)
 	agentSession := newControllableSession("s1")
 	state := &interactiveState{
-		agentSession:                  agentSession,
-		platform:                      p,
-		replyCtx:                      "ctx-1",
-		currentTurnUserMessageTimeMs:  100,
+		agentSession:                   agentSession,
+		platform:                       p,
+		replyCtx:                       "ctx-1",
+		currentTurnUserMessageTimeMs:   100,
 		lastCompletedUserMessageTimeMs: 0,
 	}
 	e.interactiveStates[sessionKey] = state
@@ -5175,6 +5185,107 @@ func TestCmdDir_DisplaysCorrectIndices(t *testing.T) {
 	// Check that dir2 is at index 2
 	if !strings.Contains(output, "◻ 2. "+dir2) {
 		t.Fatalf("output should contain '◻ 2. %s', got: %s", dir2, output)
+	}
+}
+
+func TestCmdDirAll_ListsAllKnownDirectories(t *testing.T) {
+	p := &stubPlatformEngine{n: "plain"}
+	tempDir := t.TempDir()
+	dir1 := filepath.Join(tempDir, "dir1")
+	dir2 := filepath.Join(tempDir, "dir2")
+	for _, d := range []string{dir1, dir2} {
+		if err := os.Mkdir(d, 0o755); err != nil {
+			t.Fatalf("mkdir: %v", err)
+		}
+	}
+
+	agent := &stubWorkDirListAgent{
+		stubWorkDirAgent: stubWorkDirAgent{workDir: dir1},
+		workDirs: []WorkDirInfo{
+			{Path: dir1, SessionCount: 2, ModifiedAt: time.Date(2026, 6, 20, 10, 0, 0, 0, time.UTC)},
+			{Path: dir2, SessionCount: 1, ModifiedAt: time.Date(2026, 6, 19, 9, 0, 0, 0, time.UTC)},
+		},
+	}
+	e := NewEngine("test", agent, []Platform{p}, t.TempDir(), LangEnglish)
+
+	e.cmdDirAll(p, &Message{SessionKey: "test:user1", ReplyCtx: "ctx"}, nil)
+
+	if len(p.sent) != 1 {
+		t.Fatalf("sent = %d messages, want 1", len(p.sent))
+	}
+	if !strings.Contains(p.sent[0], "1. ") || !strings.Contains(p.sent[0], dir1) {
+		t.Fatalf("sent = %q, want first directory", p.sent[0])
+	}
+	if !strings.Contains(p.sent[0], "/dir_all <number>") {
+		t.Fatalf("sent = %q, want usage hint", p.sent[0])
+	}
+}
+
+func TestCmdDirAll_SwitchesByAllDirectoryIndex(t *testing.T) {
+	p := &stubPlatformEngine{n: "plain"}
+	tempDir := t.TempDir()
+	dir1 := filepath.Join(tempDir, "dir1")
+	dir2 := filepath.Join(tempDir, "dir2")
+	for _, d := range []string{dir1, dir2} {
+		if err := os.Mkdir(d, 0o755); err != nil {
+			t.Fatalf("mkdir: %v", err)
+		}
+	}
+
+	agent := &stubWorkDirListAgent{
+		stubWorkDirAgent: stubWorkDirAgent{workDir: dir1},
+		workDirs: []WorkDirInfo{
+			{Path: dir1, SessionCount: 1, ModifiedAt: time.Date(2026, 6, 19, 10, 0, 0, 0, time.UTC)},
+			{Path: dir2, SessionCount: 3, ModifiedAt: time.Date(2026, 6, 20, 10, 0, 0, 0, time.UTC)},
+		},
+	}
+	e := NewEngine("test", agent, []Platform{p}, t.TempDir(), LangEnglish)
+	msg := &Message{SessionKey: "test:user1", ReplyCtx: "ctx"}
+	s := e.sessions.GetOrCreateActive(msg.SessionKey)
+	s.SetAgentSessionID("existing-session", "test")
+	s.AddHistory("user", "hello")
+
+	e.cmdDirAll(p, msg, []string{"2"})
+
+	if agent.workDir != dir2 {
+		t.Fatalf("workDir = %q, want %q", agent.workDir, dir2)
+	}
+	if s.GetAgentSessionID() != "" {
+		t.Fatalf("AgentSessionID = %q, want cleared", s.GetAgentSessionID())
+	}
+	if len(s.History) != 0 {
+		t.Fatalf("history length = %d, want 0", len(s.History))
+	}
+	if len(p.sent) != 1 || !strings.Contains(p.sent[0], dir2) {
+		t.Fatalf("sent = %v, want directory changed message", p.sent)
+	}
+}
+
+func TestCmdDirAll_HandleCommandRoutesExactCommand(t *testing.T) {
+	p := &stubPlatformEngine{n: "plain"}
+	tempDir := t.TempDir()
+	dir1 := filepath.Join(tempDir, "dir1")
+	dir2 := filepath.Join(tempDir, "dir2")
+	for _, d := range []string{dir1, dir2} {
+		if err := os.Mkdir(d, 0o755); err != nil {
+			t.Fatalf("mkdir: %v", err)
+		}
+	}
+
+	agent := &stubWorkDirListAgent{
+		stubWorkDirAgent: stubWorkDirAgent{workDir: dir1},
+		workDirs: []WorkDirInfo{
+			{Path: dir1, SessionCount: 1, ModifiedAt: time.Date(2026, 6, 19, 10, 0, 0, 0, time.UTC)},
+			{Path: dir2, SessionCount: 1, ModifiedAt: time.Date(2026, 6, 20, 10, 0, 0, 0, time.UTC)},
+		},
+	}
+	e := NewEngine("test", agent, []Platform{p}, t.TempDir(), LangEnglish)
+	e.SetAdminFrom("admin1")
+
+	e.handleCommand(p, &Message{SessionKey: "test:user1", UserID: "admin1", ReplyCtx: "ctx"}, "/dir_all 2")
+
+	if agent.workDir != dir2 {
+		t.Fatalf("workDir = %q, want %q", agent.workDir, dir2)
 	}
 }
 
@@ -14787,8 +14898,8 @@ func TestIsAllowResponse_WithMultipleMentions(t *testing.T) {
 func TestIsAllowResponse_NotInsideOtherWord(t *testing.T) {
 	cases := []string{
 		"禁止允许这种",
-		"不允许这样",   // "不允许" has its own deny entry, but as part of "不允许这样" the user clearly is denying / negating, never allowing.
-		"我不太允许这件事", // long sentence, no token equals "允许"
+		"不允许这样",                            // "不允许" has its own deny entry, but as part of "不允许这样" the user clearly is denying / negating, never allowing.
+		"我不太允许这件事",                         // long sentence, no token equals "允许"
 		"please don't allowall the things", // FieldsFunc keeps "allowall" intact, but it is the approveAll single-token form, not allow.
 		"hello world",
 		"",
@@ -14816,7 +14927,7 @@ func TestIsDenyResponse_WithMention(t *testing.T) {
 	}
 
 	negatives := []string{
-		"拒绝症患者",       // embedded — must not match
+		"拒绝症患者",        // embedded — must not match
 		"我们都不应该 hello", // unrelated
 	}
 	for _, s := range negatives {
